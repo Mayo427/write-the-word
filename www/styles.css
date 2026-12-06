@@ -124,8 +124,16 @@ main { padding-top: calc(56px + env(safe-area-inset-top)); padding-bottom: 120px
 .word-tag small { display: block; font-size: .78em; font-weight: 600; }
 .word-tag.tight { font-size: .66rem; text-align: center; padding: 3px 5px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { .word-tag { animation: none; transition: none; } }
+/* running head, like the top of a printed Bible page: book in italics on one side, chapter:verse on the other */
+.run-head { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 3;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  max-width: 680px; margin: 0 auto; padding: 10px 22px 6px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.run-book { font-family: var(--font); font-style: italic; font-size: 1.15rem; color: var(--ink); }
+.run-ref { font-family: var(--font); font-size: 1rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.run-head + .reader { padding-top: 6px; }
 /* phones: keep a narrow column on the right of the typing text for the tag */
-@media (max-width: 999px) { #typeArea { padding-right: 84px; } #typeArea[dir=rtl] { padding-right: 22px; padding-left: 84px; } }
+@media (max-width: 999px) { #typeArea, .run-head { padding-right: 84px; } #typeArea[dir=rtl], .run-head[dir=rtl] { padding-right: 22px; padding-left: 84px; } }
 /* Main Menu: the logo at the top centre, menu cards below */
 .home-logo { display: flex; justify-content: center; padding: 14px 0 6px; }
 .home-art { position: relative; width: min(46vw, 190px); aspect-ratio: 1; border-radius: 22%; overflow: hidden;

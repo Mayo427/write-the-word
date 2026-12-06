@@ -511,6 +511,10 @@ function wordsWritten() {
 function placeWordTag() {
   const tag = $('#wordTag'), area = $('#typeArea');
   const caret = activeTyper === typeT && !area.hidden && area.querySelector('.v.cur .caret');
+  // running head: book on one side, chapter:verse on the other, moving on as verses are finished
+  const seg = typeT.segs[typeT.idx], head = $('#runHead');
+  head.hidden = !(tab === 'type' && !area.hidden && seg);
+  if (seg) { head.dir = area.dir; $('#runBook').textContent = bname(seg.b); $('#runRef').textContent = `${seg.c}:${seg.v}`; }
   if (!caret) { tag.hidden = true; return; }
   const live = (typeT.typed.match(/\S+(?=\s)/g) || []).length;   // words finished in this verse
   const n = wordsWritten() + live;
