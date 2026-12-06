@@ -1,0 +1,21 @@
+{
+  "name": "bible-typer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Type out the whole Bible and memorize scripture.",
+  "scripts": {
+    "serve": "npx http-server www -p 8787 -c-1",
+    "assets": "npx @capacitor/assets generate --iconBackgroundColor \"#0a0a0a\" --iconBackgroundColorDark \"#0a0a0a\" --splashBackgroundColor \"#0a0a0a\" --splashBackgroundColorDark \"#0a0a0a\"",
+    "android": "npx cap sync android && npx cap open android",
+    "ios": "npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/ios": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.0.0"
+  }
+}

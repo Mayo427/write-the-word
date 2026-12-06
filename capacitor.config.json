@@ -1,0 +1,17 @@
+{
+  "appId": "com.writethewordapp.app",
+  "appName": "Write the Word",
+  "webDir": "www",
+  "backgroundColor": "#f5f0e6",
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

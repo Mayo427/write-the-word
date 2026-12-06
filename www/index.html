@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="offwhite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>WTW</title>
+<meta name="theme-color" content="#f5f0e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Write the Word">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="intro" class="intro" aria-hidden="true">
+  <div class="intro-art">
+    <img src="img/opening.png" alt="">
+    <span class="intro-bar"></span>
+  </div>
+</div>
+
+<!-- Sign-in screen: shown before the app when accounts are switched on (config.js) and nobody is signed in -->
+<div id="gate" class="gate" hidden>
+  <form class="gate-box" id="gateForm" autocomplete="on">
+    <img src="icons/icon-192.png" class="gate-logo" alt="">
+    <h1 class="gate-title" id="gateTitle">Sign in</h1>
+    <p class="muted" id="gateSub" style="margin:0 0 8px">Sign in to save your progress.</p>
+    <input type="text" id="gUser" placeholder="Username" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input type="password" id="gPass" placeholder="Password" autocomplete="current-password">
+    <input type="password" id="gPass2" placeholder="Confirm password" autocomplete="new-password" hidden>
+    <p class="small-print err" id="gErr" hidden style="margin:0"></p>
+    <button type="submit" class="glass-btn is-primary" id="gGo" style="margin-top:6px">Sign in</button>
+    <button type="button" class="link-btn" id="gSwitch">New here? Create an account</button>
+    <p class="small-print" id="gNote" hidden>There's no email, so keep your password somewhere safe. It can't be reset.</p>
+  </form>
+</div>
+
+<header class="top">
+  <button id="menuBtn" class="icon-btn" aria-label="Menu">
+    <svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </button>
+  <button id="title" class="title">Genesis 1</button>
+  <div id="mini" class="mini"></div>
+</header>
+
+<main>
+  <!-- TYPE -->
+  <section id="view-type" class="view">
+    <div id="typeArea" class="reader"></div>
+    <div id="wordTag" class="word-tag" hidden></div>
+    <div id="typeEnd" class="wrap" hidden></div>
+  </section>
+
+  <!-- MEMORIZE -->
+  <section id="view-mem" class="view" hidden>
+    <div id="memHome" class="wrap"></div>
+    <div id="memSession" hidden>
+      <div class="sessbar wrap">
+        <button id="memBack" class="glass-btn small">Back</button>
+        <span id="memLevel" class="muted"></span>
+      </div>
+      <div id="memArea" class="reader"></div>
+      <div id="memResult" class="wrap" hidden></div>
+    </div>
+  </section>
+
+  <!-- MY BIBLE -->
+  <!-- MAIN MENU -->
+  <section id="view-home" class="view" hidden>
+    <div class="home-logo" aria-label="Write the Word">
+      <div class="home-art"><img src="img/opening.png" alt=""><span class="intro-bar"></span></div>
+    </div>
+    <div id="homeBody" class="wrap"></div>
+  </section>
+
+  <!-- PLAN -->
+  <section id="view-plan" class="view" hidden>
+    <div id="planHome" class="wrap"></div>
+  </section>
+
+  <section id="view-my" class="view" hidden>
+    <div id="myHome" class="wrap"></div>
+    <div id="myBook" hidden></div>
+  </section>
+
+  <!-- NOTES -->
+  <section id="view-notes" class="view" hidden>
+    <div id="notesHome" class="wrap"></div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="home" class="on">Menu</button>
+  <button data-tab="type">Type</button>
+  <button data-tab="plan">Plan</button>
+  <button data-tab="mem">Memorize</button>
+  <button data-tab="my">My Bible</button>
+  <button data-tab="notes">Notes</button>
+</nav>
+
+<div id="tapHint" class="tap-hint" hidden>Tap the text to start typing</div>
+
+<!-- hidden input that receives the phone keyboard -->
+<textarea id="kbd" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing input"></textarea>
+
+<div id="scrim" class="scrim"></div>
+
+<aside id="menu" class="drawer left" aria-label="Settings">
+  <div class="drawer-head"><h2>Settings</h2><button class="glass-btn small" data-close>Done</button></div>
+  <div id="menuBody" class="drawer-body"></div>
+</aside>
+
+<aside id="note" class="drawer right" aria-label="Note">
+  <div class="drawer-head"><h2 id="noteRef"></h2><button class="glass-btn small" data-close>Done</button></div>
+  <div class="drawer-body">
+    <p id="noteVerse" class="note-verse"></p>
+    <div id="noteColors" class="chips"></div>
+    <textarea id="noteText" class="note-text" placeholder="Write a note…"></textarea>
+  </div>
+</aside>
+
+<div id="sheet" class="sheet" aria-label="Books">
+  <div class="drawer-head"><h2>Books</h2><button class="glass-btn small" data-close>Close</button></div>
+  <div id="sheetBody" class="drawer-body"></div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

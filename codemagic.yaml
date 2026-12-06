@@ -1,0 +1,98 @@
+# Cloud builds for the App Store and Google Play (no Mac needed).
+# Connect this repository at https://codemagic.io, then set up the names marked ⚙ in the Codemagic UI.
+# See STORE.md for the step-by-step.
+
+definitions:
+  setup_native: &setup_native
+    name: Install & create native project
+    script: |
+      npm install
+      npx cap add $PLATFORM $CAP_ADD_FLAGS
+      npx @capacitor/assets generate --$PLATFORM \
+        --iconBackgroundColor "#0a0a0a" --iconBackgroundColorDark "#0a0a0a" \
+        --splashBackgroundColor "#0a0a0a" --splashBackgroundColorDark "#0a0a0a"
+      npx cap sync $PLATFORM
+
+workflows:
+  android-release:
+    name: Android → Google Play
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      node: 20
+      java: 17
+      android_signing:
+        - writetheword_upload          # ⚙ your upload keystore, uploaded under Team settings → Code signing identities
+      groups:
+        - google_play                # ⚙ group holding GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+      vars:
+        PLATFORM: android
+        CAP_ADD_FLAGS: ""
+        VERSION_NAME: "1.0.0"
+    scripts:
+      - *setup_native
+      - name: Signing + version
+        script: |
+          cat >> android/app/build.gradle <<'EOF'
+
+          android {
+              defaultConfig {
+                  versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
+                  versionName System.getenv("VERSION_NAME") ?: "1.0.0"
+              }
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("CM_KEYSTORE_PATH"))
+                      storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("CM_KEY_ALIAS")
+                      keyPassword System.getenv("CM_KEY_PASSWORD")
+                  }
+              }
+              buildTypes { release { signingConfig signingConfigs.release } }
+          }
+          EOF
+      - name: Build app bundle
+        script: cd android && ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true
+
+  ios-release:
+    name: iOS → App Store (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: WriteTheWordASC   # ⚙ name of your App Store Connect API key in Codemagic
+    environment:
+      node: 20
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.writethewordapp.app  # must match appId in capacitor.config.json
+      vars:
+        PLATFORM: ios
+        CAP_ADD_FLAGS: "--packagemanager CocoaPods"
+        VERSION_NAME: "1.0.0"
+    scripts:
+      - *setup_native
+      - name: Version, export compliance
+        script: |
+          cd ios/App
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" App/Info.plist || true
+          agvtool new-marketing-version $VERSION_NAME
+          agvtool new-version -all $BUILD_NUMBER
+      - name: Signing profiles
+        script: xcode-project use-profiles
+      - name: Build ipa
+        script: xcode-project build-ipa --workspace ios/App/App.xcworkspace --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
