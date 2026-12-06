@@ -89,7 +89,8 @@ const LS_KEY = 'bibletyper.v1';
 const DEFAULTS = {
   settings: { theme: 'offwhite', font: 'serif', size: 20, version: 'KJV', apiKey: '' },
   cur: 0,            // book being typed (0 = Genesis)
-  written: {},       // book -> {c, v, done}  last verse written, books go start to finish
+  wv: {},            // version -> book -> {c, v, done}  each version is its own page: last verse written there
+  written: {},       // book -> {c, v, done}  furthest point in ANY version (rebuilt from wv; plans, % and books use it)
   mem: {},           // passageKey -> {b,c,v1,v2,whole,level,runs,mastered,t}
   memVerses: {},     // "b.c.v" -> true once memorized
   hl: {},            // "b.c.v" -> colour
@@ -105,10 +106,24 @@ let S = loadState();
 function loadState() {
   try {
     const s = JSON.parse(localStorage.getItem(LS_KEY));
-    if (s) return { ...structuredClone(DEFAULTS), ...s, settings: { ...DEFAULTS.settings, ...s.settings }, totals: { ...DEFAULTS.totals, ...s.totals } };
+    if (s) {
+      const st = { ...structuredClone(DEFAULTS), ...s, settings: { ...DEFAULTS.settings, ...s.settings }, totals: { ...DEFAULTS.totals, ...s.totals } };
+      st.wv = pagesOf(s); rebuildWritten(st); return st;
+    }
   } catch (e) {}
   return structuredClone(DEFAULTS);
 }
+// Saved before versions had their own pages: everything written so far belongs to the KJV page.
+function pagesOf(st) { return st.wv ? structuredClone(st.wv) : { KJV: structuredClone(st.written || {}) }; }
+function aheadOf(a, b) { if (!a) return false; if (!b) return true; if (a.done !== b.done) return !!a.done; return a.c !== b.c ? a.c > b.c : a.v > b.v; }
+function rebuildWritten(st = S) {
+  const u = {};
+  for (const m of Object.values(st.wv || {})) for (const [b, w] of Object.entries(m)) if (aheadOf(w, u[b])) u[b] = w;
+  st.written = u;
+}
+// This version's page: book -> {c, v, done}
+function page(v = S.settings.version) { return S.wv[v] || (S.wv[v] = {}); }
+function setPage(b, w) { const p = page(); if (w) p[b] = w; else delete p[b]; rebuildWritten(); }
 function save() { wordBase = null; S.modAt = Date.now(); localStorage.setItem(LS_KEY, JSON.stringify(S)); if (typeof scheduleSync === 'function') scheduleSync(); }
 function saveQuiet() { wordBase = null; localStorage.setItem(LS_KEY, JSON.stringify(S)); }   // store without marking a change (used by sync)
 
@@ -276,8 +291,8 @@ async function downloadFree(id, onProgress) {
 // ---------------------------------------------------------------- progress maths
 const bookTotal = b => KJV[b].reduce((a, c) => a + c.length, 0);
 const BIBLE_TOTAL = () => KJV.reduce((a, _, b) => a + bookTotal(b), 0);
-function bookWritten(b) {
-  const w = S.written[b]; if (!w) return 0; if (w.done) return bookTotal(b);
+function bookWritten(b, m = S.written) {
+  const w = m[b]; if (!w) return 0; if (w.done) return bookTotal(b);
   let n = 0; for (let c = 0; c < w.c - 1; c++) n += KJV[b][c].length;
   return n + Math.min(w.v, KJV[b][w.c - 1].length);
 }
@@ -285,13 +300,13 @@ function chaptersDone(b) {
   const w = S.written[b]; if (!w) return 0; if (w.done) return chapterCount(b);
   return (w.c - 1) + (w.v >= KJV[b][w.c - 1].length ? 1 : 0);
 }
-function isWritten(b, c, v) {
-  const w = S.written[b]; if (!w) return false; if (w.done) return true;
+function isWritten(b, c, v, m = S.written) {
+  const w = m[b]; if (!w) return false; if (w.done) return true;
   return c < w.c || (c === w.c && v <= w.v);
 }
 // Next verse to type in a book (books are always done start → finish).
 async function nextPos(b) {
-  const w = S.written[b] || { c: 1, v: 0 };
+  const w = page()[b] || { c: 1, v: 0 };   // where you are in THIS version
   if (w.done) return null;
   const ch = await getChapter(b, w.c);
   if (w.v < ch.length) return { c: w.c, v: w.v + 1 };
@@ -499,8 +514,9 @@ var wordBase = null;     // cleared by save() whenever progress changes
 function wordsWritten() {
   if (wordBase == null) {
     wordBase = 0;
-    for (const k in S.written) {
-      const w = S.written[k], p = bookWordPrefix(+k);
+    // every version's page adds up: writing Genesis 1 in KJV and again in YLT counts both times
+    for (const m of Object.values(S.wv)) for (const k in m) {
+      const w = m[k], p = bookWordPrefix(+k);
       if (w.done) { const last = p[p.length - 1]; wordBase += last[last.length - 1] || 0; }
       else if (p[w.c - 1] && w.v > 0) wordBase += p[w.c - 1][Math.min(w.v, p[w.c - 1].length) - 1] || 0;
       else if (w.c > 1 && p[w.c - 2]) { const ch = p[w.c - 2]; wordBase += ch[ch.length - 1] || 0; }
@@ -556,11 +572,11 @@ addEventListener('resize', () => placeWordTag());
 if (document.fonts) document.fonts.ready.then(() => placeWordTag());
 // Going back into a finished verse: un-count it so it's written again.
 function onTypeBack(s) {
-  const w = S.written[s.b];
+  const w = page()[s.b];
   if (w && !w.done && w.c === s.c && w.v === s.v) {
-    if (s.v > 1) S.written[s.b] = { c: s.c, v: s.v - 1 };
-    else if (s.c > 1) S.written[s.b] = { c: s.c - 1, v: KJV[s.b][s.c - 2].length };
-    else delete S.written[s.b];
+    if (s.v > 1) setPage(s.b, { c: s.c, v: s.v - 1 });
+    else if (s.c > 1) setPage(s.b, { c: s.c - 1, v: KJV[s.b][s.c - 2].length });
+    else setPage(s.b, null);
   }
   if (s.res) { const T = S.totals; T.chars -= s.res.total; T.correct -= s.res.correct; T.ms -= s.res.ms; T.verses--; }
   save();
@@ -589,7 +605,7 @@ async function showType(force) {
   updateHint();
 }
 function onTypeVerse(s, res) {
-  S.written[s.b] = { c: s.c, v: s.v };
+  setPage(s.b, { c: s.c, v: s.v });
   record(res);
   const fresh = planCheck();
   if (fresh.length) { toast(fresh.length > 1 ? `Plan days ${fresh.join(', ')} complete` : `Plan day ${fresh[0]} complete`); buzz([15, 50, 15]); }
@@ -611,7 +627,7 @@ async function onTypeChapterDone() {
   const { b, c } = typeCtx;
   if (c < chapterCount(b)) { if (!planHop(b, c)) toast(`${bname(b)} ${c} complete`); buzz(15); await showType(true); }
   else {
-    S.written[b] = { ...(S.written[b] || {}), c, v: KJV[b][c - 1].length, done: true }; planCheck(); save();
+    setPage(b, { ...(page()[b] || {}), c, v: KJV[b][c - 1].length, done: true }); planCheck(); save();
     buzz([20, 60, 20]); showBookDone(b);
   }
 }
@@ -619,7 +635,7 @@ function showBookDone(b) {
   typeCtx = null; activeTyper = null; kbd.blur();
   $('#typeArea').hidden = true;
   const pb = S.plan ? planNextBook() : null;   // with a plan, "continue" follows the plan's order
-  const nb = pb != null ? pb : BOOKS.findIndex((_, i) => i > b && !(S.written[i] && S.written[i].done));
+  const pg = page(), nb = pb != null ? pb : BOOKS.findIndex((_, i) => i > b && !(pg[i] && pg[i].done));
   const e = $('#typeEnd'); e.hidden = false;
   e.innerHTML = `<div class="card" style="margin-top:30px"><div class="big">${esc(bname(b))}</div><p class="muted">Book complete — every verse written by you.</p>
     <div class="row">${nb >= 0 ? `<button class="glass-btn is-primary" id="nextBook">Continue to ${esc(bname(nb))}</button>` : ''}<button class="glass-btn" id="chooseBook">Choose a book</button></div></div>`;
@@ -628,9 +644,10 @@ function showBookDone(b) {
   setTitle(); updateHint();
 }
 function openBooks() {
+  const pg = page();   // progress in the version you're writing in
   $('#sheetBody').innerHTML = `<div class="list">${BOOKS.map((bk, i) => {
-    const p = bookWritten(i) / bookTotal(i);
-    return `<button class="item" data-b="${i}"><span class="grow">${esc(bk[1])}${i === S.cur ? ' <small style="display:inline">· typing</small>' : ''}<div class="bar" style="margin-top:6px"><i style="width:${(p * 100).toFixed(1)}%"></i></div></span><span class="pct">${p ? Math.max(1, Math.floor(p * 100)) + '%' : ''}${S.written[i] && S.written[i].done ? ' ✓' : ''}</span></button>`;
+    const p = bookWritten(i, pg) / bookTotal(i);
+    return `<button class="item" data-b="${i}"><span class="grow">${esc(bk[1])}${i === S.cur ? ' <small style="display:inline">· typing</small>' : ''}<div class="bar" style="margin-top:6px"><i style="width:${(p * 100).toFixed(1)}%"></i></div></span><span class="pct">${p ? Math.max(1, Math.floor(p * 100)) + '%' : ''}${pg[i] && pg[i].done ? ' ✓' : ''}</span></button>`;
   }).join('')}</div>`;
   $('#sheetBody').querySelectorAll('.item').forEach(el => el.onclick = () => {
     S.cur = +el.dataset.b; save(); closeAll(); switchTab('type', true);
@@ -912,8 +929,8 @@ function renderPlan() {
 }
 
 // ---------------------------------------------------------------- MAIN MENU tab
-function nextRef(b) {               // where typing resumes in a book, without loading text: "2 Chronicles 1:2"
-  const w = S.written[b];
+function nextRef(b) {               // where typing resumes in a book (this version), without loading text: "2 Chronicles 1:2"
+  const w = page()[b];
   if (w && w.done) return null;
   if (!w) return `${bname(b)} 1:1`;
   return w.v < KJV[b][w.c - 1].length ? `${bname(b)} ${w.c}:${w.v + 1}` : w.c < chapterCount(b) ? `${bname(b)} ${w.c + 1}:1` : null;
@@ -989,8 +1006,8 @@ function renderMyHome() {
       <div><b>${wpm || '—'}</b><span>avg wpm</span></div><div><b>${acc ? acc + '%' : '—'}</b><span>accuracy</span></div><div><b>${streak()}</b><span>day streak</span></div></div>
       ${memN ? `<p class="muted" style="margin:12px 0 0"><span class="mem" style="font-weight:600">${memN} verse${memN > 1 ? 's' : ''} memorized</span></p>` : ''}</div>
     <div class="list">${BOOKS.map((bk, i) => {
-      const p = bookWritten(i) / bookTotal(i); const hasMem = Object.keys(S.memVerses).some(k => k.startsWith(i + '.'));
-      return `<button class="item" data-b="${i}"><span class="grow">${esc(bk[1])}<div class="bar" style="margin-top:6px"><i style="width:${(p * 100).toFixed(1)}%"></i></div></span><span class="pct">${hasMem ? '<span class="mem">●</span> ' : ''}${p ? Math.max(1, Math.floor(p * 100)) + '%' : ''}${S.written[i] && S.written[i].done ? ' ✓' : ''}</span></button>`;
+      const pg = page(), p = bookWritten(i, pg) / bookTotal(i); const hasMem = Object.keys(S.memVerses).some(k => k.startsWith(i + '.'));
+      return `<button class="item" data-b="${i}"><span class="grow">${esc(bk[1])}<div class="bar" style="margin-top:6px"><i style="width:${(p * 100).toFixed(1)}%"></i></div></span><span class="pct">${hasMem ? '<span class="mem">●</span> ' : ''}${p ? Math.max(1, Math.floor(p * 100)) + '%' : ''}${pg[i] && pg[i].done ? ' ✓' : ''}</span></button>`;
     }).join('')}</div>`;
   $('#myHome').querySelectorAll('.item').forEach(el => el.onclick = () => renderMyBook(+el.dataset.b));
   setTitle();
@@ -999,7 +1016,7 @@ let myBookB = null;
 async function renderMyBook(b) {
   myBookB = b;
   $('#myHome').hidden = true; const box = $('#myBook'); box.hidden = false;
-  const w = S.written[b];
+  const pg = page(), w = pg[b];   // only what you wrote in this version
   box.innerHTML = `<div class="wrap sessbar"><button class="glass-btn small" id="myBack">All books</button><button class="glass-btn small is-primary" id="myCont">${w ? (w.done ? 'Book complete' : 'Continue writing') : 'Start this book'}</button></div><div class="page" id="myPage"><p class="muted">Loading…</p></div>`;
   $('#myBack').onclick = renderMyHome;
   $('#myCont').onclick = () => { S.cur = b; save(); switchTab('type', true); };
@@ -1008,7 +1025,7 @@ async function renderMyBook(b) {
   let h = '';
   for (let c = 1; c <= chapterCount(b); c++) {
     const n = KJV[b][c - 1].length, show = [];
-    for (let v = 1; v <= n; v++) if (isWritten(b, c, v) || S.memVerses[vkey(b, c, v)]) show.push(v);
+    for (let v = 1; v <= n; v++) if (isWritten(b, c, v, pg) || S.memVerses[vkey(b, c, v)]) show.push(v);
     h += `<div class="ch">Chapter ${c}</div>`;
     if (!show.length) { h += '<div class="blankpage"></div>'; continue; }
     const text = await getChapterQuiet(b, c);
@@ -1139,13 +1156,18 @@ function resetLocal() {
 
 // Merge two progress states: typing positions and memorized verses only ever move forward;
 // notes, highlights and settings come from whichever side changed most recently.
-function aheadOf(a, b) { if (!a) return false; if (!b) return true; if (a.done !== b.done) return !!a.done; return a.c !== b.c ? a.c > b.c : a.v > b.v; }
 function mergeState(local, remote) {
   if (!remote || typeof remote !== 'object') return local;
   const newer = (remote.modAt || 0) >= (local.modAt || 0) ? remote : local;   // tie → the account's copy wins
   const out = { ...structuredClone(DEFAULTS), ...newer };
-  out.written = { ...(remote.written || {}) };
-  for (const [b, w] of Object.entries(local.written || {})) if (aheadOf(w, out.written[b])) out.written[b] = w;
+  // each version's page moves forward on its own; the "any version" progress is rebuilt from them
+  const lw = pagesOf(local), rw = pagesOf(remote); out.wv = {};
+  for (const v of new Set([...Object.keys(lw), ...Object.keys(rw)])) {
+    const o = { ...(rw[v] || {}) };
+    for (const [b, w] of Object.entries(lw[v] || {})) if (aheadOf(w, o[b])) o[b] = w;
+    out.wv[v] = o;
+  }
+  rebuildWritten(out);
   out.mem = { ...(remote.mem || {}) };
   for (const [k, m] of Object.entries(local.mem || {})) {
     const o = out.mem[k];
