@@ -1418,7 +1418,12 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { if 
   // fade out the opening screen
   setTimeout(endIntro, 2000);
   // Offline cache for the web version (the store apps already ship every file inside the app).
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !isNative()) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !isNative()) {
+    // a new version took over just after opening: reload once so it shows straight away
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && performance.now() < 10000) location.reload(); });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   // Published app with a built-in API.Bible key: add NKJV and NASB automatically.
   if (CONFIG.apiBibleKey && !S.autoAdded) {
