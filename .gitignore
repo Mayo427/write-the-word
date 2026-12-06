@@ -1,0 +1,10 @@
+node_modules/
+# native projects are generated fresh by the cloud build (codemagic.yaml)
+android/
+ios/
+# signing secrets: never commit these
+*.keystore
+*.jks
+*.p12
+*.p8
+*.mobileprovision
