@@ -132,6 +132,24 @@ main { padding-top: calc(56px + env(safe-area-inset-top)); padding-bottom: 120px
 .run-book { font-family: var(--font); font-style: italic; font-size: 1.15rem; color: var(--ink); }
 .run-ref { font-family: var(--font); font-size: 1rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .run-head + .reader { padding-top: 6px; }
+/* wide screens: book large in the left margin, "Chapter One / Verse Eleven" in the right margin */
+.run-side { display: none; }
+@media (min-width: 1440px) {
+  .run-head { visibility: hidden; height: 0; padding: 0; }
+  .run-head + .reader { padding-top: 18px; }
+  .run-side { display: block; }
+  .run-side[hidden] { display: none; }
+  .side-book, .side-ref { position: fixed; top: 50%; transform: translateY(-50%); z-index: 1; pointer-events: none;
+    font-family: var(--font); line-height: 1.15; text-align: center; overflow-wrap: break-word; }
+  .side-book { left: 24px; right: calc(50% + 380px); font-style: italic; font-size: clamp(2rem, 3vw, 4.4rem); color: var(--ink); }
+  /* leaves room next to the text for the "words written" tag */
+  .side-ref { left: calc(50% + 480px); right: 24px; font-size: clamp(1.2rem, 1.8vw, 2.6rem); color: var(--muted); }
+  .run-side[dir=rtl] .side-book { left: calc(50% + 380px); right: 24px; }
+  .run-side[dir=rtl] .side-ref { left: 24px; right: calc(50% + 480px); }
+  .swap { animation: sidein .45s ease; }
+}
+@keyframes sidein { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .swap { animation: none; } }
 /* phones: keep a narrow column on the right of the typing text for the tag */
 @media (max-width: 999px) { #typeArea, .run-head { padding-right: 84px; } #typeArea[dir=rtl], .run-head[dir=rtl] { padding-right: 22px; padding-left: 84px; } }
 /* Main Menu: the logo at the top centre, menu cards below */

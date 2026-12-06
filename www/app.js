@@ -508,13 +508,34 @@ function wordsWritten() {
   }
   return wordBase;
 }
+// 11 → "Eleven", 119 → "One Hundred Nineteen"
+function numWords(n) {
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+    'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const under100 = k => k < 20 ? ones[k] : tens[Math.floor(k / 10)] + (k % 10 ? '-' + ones[k % 10] : '');
+  if (n < 100) return under100(n);
+  return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' + under100(n % 100) : '');
+}
+// swap the text with a soft fade, only when it actually changes
+function setSide(el, html) {
+  if (el.dataset.v === html) return;
+  el.dataset.v = html; el.innerHTML = html;
+  el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+}
 function placeWordTag() {
   const tag = $('#wordTag'), area = $('#typeArea');
   const caret = activeTyper === typeT && !area.hidden && area.querySelector('.v.cur .caret');
   // running head: book on one side, chapter:verse on the other, moving on as verses are finished
-  const seg = typeT.segs[typeT.idx], head = $('#runHead');
-  head.hidden = !(tab === 'type' && !area.hidden && seg);
-  if (seg) { head.dir = area.dir; $('#runBook').textContent = bname(seg.b); $('#runRef').textContent = `${seg.c}:${seg.v}`; }
+  const seg = typeT.segs[typeT.idx], head = $('#runHead'), side = $('#runSide');
+  head.hidden = side.hidden = !(tab === 'type' && !area.hidden && seg);
+  if (seg) {
+    head.dir = side.dir = area.dir;
+    $('#runBook').textContent = bname(seg.b); $('#runRef').textContent = `${seg.c}:${seg.v}`;
+    // wide screens: the same, large in the empty margins, chapter and verse spelled out
+    setSide($('#sideBook'), bname(seg.b));
+    setSide($('#sideRef'), `Chapter ${numWords(seg.c)}<br>Verse ${numWords(seg.v)}`);
+  }
   if (!caret) { tag.hidden = true; return; }
   const live = (typeT.typed.match(/\S+(?=\s)/g) || []).length;   // words finished in this verse
   const n = wordsWritten() + live;

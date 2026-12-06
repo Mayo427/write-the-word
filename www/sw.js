@@ -1,5 +1,5 @@
 ﻿// Offline support: cache the app shell + KJV. Bump CACHE when you change files.
-const CACHE = 'bibletyper-v14';
+const CACHE = 'bibletyper-v15';
 const SHELL = ['./', 'index.html', 'img/opening.png','styles.css', 'config.js', 'app.js', 'privacy.html','manifest.webmanifest', 'data/kjv.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
